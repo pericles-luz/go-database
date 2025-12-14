@@ -12,6 +12,11 @@ func (db *Database) Insert(tableName string, data map[string]interface{}) error 
 		return errors.New("no database connection available")
 	}
 
+	// Validar nome da tabela para prevenir SQL injection
+	if err := SanitizeIdentifier(tableName); err != nil {
+		return fmt.Errorf("invalid table name: %w", err)
+	}
+
 	if len(data) == 0 {
 		return errors.New("no data provided for insert")
 	}
@@ -45,6 +50,11 @@ func (db *Database) Insert(tableName string, data map[string]interface{}) error 
 func (db *Database) Update(tableName string, data map[string]interface{}) error {
 	if db.database == nil {
 		return errors.New("no database connection available")
+	}
+
+	// Validar nome da tabela para prevenir SQL injection
+	if err := SanitizeIdentifier(tableName); err != nil {
+		return fmt.Errorf("invalid table name: %w", err)
 	}
 
 	if len(data) == 0 {
@@ -96,6 +106,11 @@ func (db *Database) Update(tableName string, data map[string]interface{}) error 
 func (db *Database) Delete(tableName string, id interface{}) error {
 	if db.database == nil {
 		return errors.New("no database connection available")
+	}
+
+	// Validar nome da tabela para prevenir SQL injection
+	if err := SanitizeIdentifier(tableName); err != nil {
+		return fmt.Errorf("invalid table name: %w", err)
 	}
 
 	sqlQuery := fmt.Sprintf("DELETE FROM %s WHERE id = ?", tableName)

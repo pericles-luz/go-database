@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
-	"go-database"
+	"github.com/pericles-luz/go-database"
 )
 
 // Helper para criar um banco SQLite em memória para testes CRUD

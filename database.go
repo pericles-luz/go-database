@@ -4,7 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
+
+	// Drivers de banco de dados
+	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/lib/pq"
+	_ "github.com/mattn/go-sqlite3"
 )
 
 // Database estrutura principal para gerenciar conexão com banco de dados
@@ -17,12 +23,32 @@ type Database struct {
 
 // NewDatabase cria uma nova instância de Database com configuração
 func NewDatabase(cfg *Config) (*Database, error) {
+	// 1. Validação
 	if cfg == nil {
 		return nil, errors.New("no configuration provided")
 	}
 
-	// Por enquanto, apenas validamos a configuração
-	// A conexão real será implementada posteriormente
+	// 2. Aplicar valores padrão
+	if cfg.Engine == "" {
+		cfg.Engine = ENGINE_MYSQL
+	}
+
+	if cfg.Port == 0 {
+		switch cfg.Engine {
+		case ENGINE_MYSQL:
+			cfg.Port = DefaultMySQLPort
+		case ENGINE_POSTGRES:
+			cfg.Port = DefaultPostgresPort
+		}
+	}
+
+	// 3. Gerar DSN
+	dsn, err := cfg.GetDSN()
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate DSN: %w", err)
+	}
+
+	// 4. Criar estrutura Database
 	database := &Database{
 		engine: cfg.Engine,
 		name:   cfg.Name,
@@ -30,6 +56,28 @@ func NewDatabase(cfg *Config) (*Database, error) {
 
 	if database.name == "" {
 		database.name = cfg.DBName
+	}
+
+	// 5. Estabelecer conexão com timeout
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultConnTimeout)
+	defer cancel()
+
+	if err := database.openDBWithStartupWait(ctx, cfg.Engine, dsn); err != nil {
+		return nil, fmt.Errorf("failed to connect to database: %w", err)
+	}
+
+	// 6. Configurar pool de conexões
+	database.configureConnectionPool(
+		DefaultMaxOpenConns,
+		DefaultMaxIdleConns,
+		DefaultConnMaxLifetime,
+	)
+
+	// 7. Verificar conexão final
+	if err := database.database.PingContext(ctx); err != nil {
+		database.database.Close()
+		database.database = nil
+		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
 	return database, nil
@@ -96,4 +144,40 @@ func (db *Database) IsConnected() bool {
 
 	err := db.database.PingContext(ctx)
 	return err == nil
+}
+
+// openDBWithStartupWait abre conexão com retry e timeout
+func (db *Database) openDBWithStartupWait(ctx context.Context, engine, dsn string) error {
+	var err error
+	db.database, err = sql.Open(engine, dsn)
+	if err != nil {
+		return fmt.Errorf("failed to open database: %w", err)
+	}
+
+	// Retry logic para aguardar banco estar disponível
+	ticker := time.NewTicker(500 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			db.database.Close()
+			db.database = nil
+			return fmt.Errorf("timeout waiting for database: %w", ctx.Err())
+		case <-ticker.C:
+			if err := db.database.PingContext(ctx); err == nil {
+				return nil
+			}
+		}
+	}
+}
+
+// configureConnectionPool configura limites do pool de conexões
+func (db *Database) configureConnectionPool(maxOpen, maxIdle int, maxLifetime time.Duration) {
+	if db.database == nil {
+		return
+	}
+	db.database.SetMaxOpenConns(maxOpen)
+	db.database.SetMaxIdleConns(maxIdle)
+	db.database.SetConnMaxLifetime(maxLifetime)
 }

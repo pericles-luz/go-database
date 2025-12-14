@@ -36,10 +36,13 @@ func (db *Database) GetStmt(sqlQuery string) (*sql.Stmt, error) {
 		return nil, errors.New("no database connection available")
 	}
 
+	// Converter placeholders conforme engine
+	convertedQuery := ConvertPlaceholders(sqlQuery, db.engine)
+
 	ctx, cancelfunc := context.WithTimeout(context.Background(), 50*time.Second)
 	defer cancelfunc()
 
-	stmt, err := db.database.PrepareContext(ctx, sqlQuery)
+	stmt, err := db.database.PrepareContext(ctx, convertedQuery)
 	if err != nil {
 		return nil, err
 	}

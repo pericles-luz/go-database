@@ -3,12 +3,22 @@ package database
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 const (
 	ENGINE_SQLITE   = "sqlite3"
 	ENGINE_MYSQL    = "mysql"
 	ENGINE_POSTGRES = "postgres"
+
+	// Constantes de configuração padrão
+	DefaultMySQLPort       = 3306
+	DefaultPostgresPort    = 5432
+	DefaultMaxOpenConns    = 25
+	DefaultMaxIdleConns    = 5
+	DefaultConnMaxLifetime = 5 * time.Minute
+	DefaultQueryTimeout    = 50 * time.Second
+	DefaultConnTimeout     = 10 * time.Second
 )
 
 // Config estrutura de configuração para conexão com banco de dados

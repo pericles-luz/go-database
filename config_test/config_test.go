@@ -3,7 +3,7 @@ package config_test
 import (
 	"testing"
 
-	"go-database"
+	"github.com/pericles-luz/go-database"
 )
 
 // RED: Teste para validar que Config pode ser criada com valores válidos
