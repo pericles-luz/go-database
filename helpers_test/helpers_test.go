@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/pericles-luz/go-database"
+	"github.com/stretchr/testify/require"
 )
 
 // RED: Testes para convertPlaceholders
@@ -17,10 +18,7 @@ func TestConvertPlaceholders_MySQL_ShouldKeepQuestionMarks(t *testing.T) {
 	result := database.ConvertPlaceholders(sqlQuery, engine)
 
 	// Assert
-	expected := "SELECT * FROM users WHERE id = ? AND name = ?"
-	if result != expected {
-		t.Errorf("expected %s, got %s", expected, result)
-	}
+	require.Equal(t, "SELECT * FROM users WHERE id = ? AND name = ?", result)
 }
 
 func TestConvertPlaceholders_PostgreSQL_ShouldConvertToDollarSigns(t *testing.T) {
@@ -32,10 +30,7 @@ func TestConvertPlaceholders_PostgreSQL_ShouldConvertToDollarSigns(t *testing.T)
 	result := database.ConvertPlaceholders(sqlQuery, engine)
 
 	// Assert
-	expected := "SELECT * FROM users WHERE id = $1 AND name = $2"
-	if result != expected {
-		t.Errorf("expected %s, got %s", expected, result)
-	}
+	require.Equal(t, "SELECT * FROM users WHERE id = $1 AND name = $2", result)
 }
 
 func TestConvertPlaceholders_PostgreSQL_MultipleOccurrences(t *testing.T) {
@@ -47,10 +42,7 @@ func TestConvertPlaceholders_PostgreSQL_MultipleOccurrences(t *testing.T) {
 	result := database.ConvertPlaceholders(sqlQuery, engine)
 
 	// Assert
-	expected := "INSERT INTO users (name, email, age) VALUES ($1, $2, $3)"
-	if result != expected {
-		t.Errorf("expected %s, got %s", expected, result)
-	}
+	require.Equal(t, "INSERT INTO users (name, email, age) VALUES ($1, $2, $3)", result)
 }
 
 func TestConvertPlaceholders_SQLite_ShouldKeepQuestionMarks(t *testing.T) {
@@ -62,10 +54,7 @@ func TestConvertPlaceholders_SQLite_ShouldKeepQuestionMarks(t *testing.T) {
 	result := database.ConvertPlaceholders(sqlQuery, engine)
 
 	// Assert
-	expected := "DELETE FROM users WHERE id = ?"
-	if result != expected {
-		t.Errorf("expected %s, got %s", expected, result)
-	}
+	require.Equal(t, "DELETE FROM users WHERE id = ?", result)
 }
 
 func TestConvertPlaceholders_PostgreSQL_ComplexQuery(t *testing.T) {
@@ -77,10 +66,7 @@ func TestConvertPlaceholders_PostgreSQL_ComplexQuery(t *testing.T) {
 	result := database.ConvertPlaceholders(sqlQuery, engine)
 
 	// Assert
-	expected := "UPDATE users SET name = $1, email = $2, age = $3 WHERE id = $4 AND status = $5"
-	if result != expected {
-		t.Errorf("expected %s, got %s", expected, result)
-	}
+	require.Equal(t, "UPDATE users SET name = $1, email = $2, age = $3 WHERE id = $4 AND status = $5", result)
 }
 
 // RED: Testes para sanitizeIdentifier
@@ -94,9 +80,7 @@ func TestSanitizeIdentifier_ValidName_ShouldPass(t *testing.T) {
 		err := database.SanitizeIdentifier(name)
 
 		// Assert
-		if err != nil {
-			t.Errorf("expected no error for valid identifier '%s', got: %v", name, err)
-		}
+		require.NoError(t, err, "identifier '%s' should be valid", name)
 	}
 }
 
@@ -108,9 +92,7 @@ func TestSanitizeIdentifier_InvalidName_WithSemicolon_ShouldReturnError(t *testi
 	err := database.SanitizeIdentifier(invalidName)
 
 	// Assert
-	if err == nil {
-		t.Errorf("expected error for SQL injection attempt, got nil")
-	}
+	require.Error(t, err)
 }
 
 func TestSanitizeIdentifier_InvalidName_WithDashes_ShouldReturnError(t *testing.T) {
@@ -121,9 +103,7 @@ func TestSanitizeIdentifier_InvalidName_WithDashes_ShouldReturnError(t *testing.
 	err := database.SanitizeIdentifier(invalidName)
 
 	// Assert
-	if err == nil {
-		t.Errorf("expected error for SQL comment injection, got nil")
-	}
+	require.Error(t, err)
 }
 
 func TestSanitizeIdentifier_InvalidName_WithSlashAsterisk_ShouldReturnError(t *testing.T) {
@@ -134,9 +114,7 @@ func TestSanitizeIdentifier_InvalidName_WithSlashAsterisk_ShouldReturnError(t *t
 	err := database.SanitizeIdentifier(invalidName)
 
 	// Assert
-	if err == nil {
-		t.Errorf("expected error for SQL comment injection, got nil")
-	}
+	require.Error(t, err)
 }
 
 func TestSanitizeIdentifier_InvalidName_WithSpaces_ShouldReturnError(t *testing.T) {
@@ -147,9 +125,7 @@ func TestSanitizeIdentifier_InvalidName_WithSpaces_ShouldReturnError(t *testing.
 	err := database.SanitizeIdentifier(invalidName)
 
 	// Assert
-	if err == nil {
-		t.Errorf("expected error for identifier with spaces, got nil")
-	}
+	require.Error(t, err)
 }
 
 func TestSanitizeIdentifier_InvalidName_StartingWithNumber_ShouldReturnError(t *testing.T) {
@@ -160,9 +136,7 @@ func TestSanitizeIdentifier_InvalidName_StartingWithNumber_ShouldReturnError(t *
 	err := database.SanitizeIdentifier(invalidName)
 
 	// Assert
-	if err == nil {
-		t.Errorf("expected error for identifier starting with number, got nil")
-	}
+	require.Error(t, err)
 }
 
 func TestSanitizeIdentifier_InvalidName_WithQuotes_ShouldReturnError(t *testing.T) {
@@ -174,9 +148,7 @@ func TestSanitizeIdentifier_InvalidName_WithQuotes_ShouldReturnError(t *testing.
 		err := database.SanitizeIdentifier(name)
 
 		// Assert
-		if err == nil {
-			t.Errorf("expected error for identifier with quotes '%s', got nil", name)
-		}
+		require.Error(t, err, "identifier with quotes '%s' should be invalid", name)
 	}
 }
 
@@ -188,7 +160,5 @@ func TestSanitizeIdentifier_EmptyString_ShouldReturnError(t *testing.T) {
 	err := database.SanitizeIdentifier(invalidName)
 
 	// Assert
-	if err == nil {
-		t.Errorf("expected error for empty identifier, got nil")
-	}
+	require.Error(t, err)
 }

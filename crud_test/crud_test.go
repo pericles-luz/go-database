@@ -7,14 +7,13 @@ import (
 	"github.com/google/uuid"
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/pericles-luz/go-database"
+	"github.com/stretchr/testify/require"
 )
 
 // Helper para criar um banco SQLite em memória para testes CRUD
 func createTestDB(t *testing.T) *database.Database {
 	db, err := sql.Open("sqlite3", ":memory:")
-	if err != nil {
-		t.Fatalf("failed to open test database: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Criar tabela de teste
 	_, err = db.Exec(`CREATE TABLE products (
@@ -23,9 +22,7 @@ func createTestDB(t *testing.T) *database.Database {
 		price INTEGER NOT NULL,
 		description TEXT
 	)`)
-	if err != nil {
-		t.Fatalf("failed to create test table: %v", err)
-	}
+	require.NoError(t, err)
 
 	dbInstance := database.NewDatabaseWithConnection(db)
 	dbInstance.SetEngine(database.ENGINE_SQLITE)
@@ -35,9 +32,7 @@ func createTestDB(t *testing.T) *database.Database {
 // Helper para criar banco SQLite em memória com UUID como chave primária
 func createTestDBWithUUID(t *testing.T) *database.Database {
 	db, err := sql.Open("sqlite3", ":memory:")
-	if err != nil {
-		t.Fatalf("failed to open test database: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Criar tabela de teste com UUID (sufixo UD)
 	_, err = db.Exec(`CREATE TABLE users (
@@ -46,9 +41,7 @@ func createTestDBWithUUID(t *testing.T) *database.Database {
 		email TEXT NOT NULL,
 		age INTEGER
 	)`)
-	if err != nil {
-		t.Fatalf("failed to create test table with uuid: %v", err)
-	}
+	require.NoError(t, err)
 
 	dbInstance := database.NewDatabaseWithConnection(db)
 	dbInstance.SetEngine(database.ENGINE_SQLITE)
@@ -73,24 +66,14 @@ func TestDatabase_Insert_WithUUID_ShouldInsertRecord(t *testing.T) {
 	err := db.Insert("users", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar se foi inserido
 	record, err := db.GetRecord("SELECT * FROM users WHERE ud = ?", userUD)
-	if err != nil {
-		t.Fatalf("failed to verify insert: %v", err)
-	}
-	if record == nil {
-		t.Fatal("expected record to exist after insert")
-	}
-	if record["name"] != "John Doe" {
-		t.Errorf("expected name 'John Doe', got '%v'", record["name"])
-	}
-	if record["ud"] != userUD {
-		t.Errorf("expected ud '%s', got '%v'", userUD, record["ud"])
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record)
+	require.Equal(t, "John Doe", record["name"])
+	require.Equal(t, userUD, record["ud"])
 }
 
 // RED: Teste para Insert com UUID - sem fornecer UUID deve retornar erro
@@ -110,9 +93,7 @@ func TestDatabase_Insert_WithUUID_WithoutProvidingUD_ShouldReturnError(t *testin
 
 	// Assert
 	// SQLite deve retornar erro porque 'ud' é NOT NULL e PRIMARY KEY
-	if err == nil {
-		t.Error("expected error when inserting without UUID, got nil")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para Update com UUID usando sufixo UD
@@ -142,21 +123,13 @@ func TestDatabase_Update_WithUUID_UsingUD_ShouldUpdateRecord(t *testing.T) {
 	err := db.Update("users", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar se foi atualizado
 	record, err := db.GetRecord("SELECT * FROM users WHERE ud = ?", userUD)
-	if err != nil {
-		t.Fatalf("failed to verify update: %v", err)
-	}
-	if record["name"] != "Updated Name" {
-		t.Errorf("expected name 'Updated Name', got '%v'", record["name"])
-	}
-	if record["email"] != "updated@example.com" {
-		t.Errorf("expected email 'updated@example.com', got '%v'", record["email"])
-	}
+	require.NoError(t, err)
+	require.Equal(t, "Updated Name", record["name"])
+	require.Equal(t, "updated@example.com", record["email"])
 }
 
 // RED: Teste para Update com UUID usando tabela+UD (usersUD)
@@ -186,21 +159,13 @@ func TestDatabase_Update_WithUUID_UsingTableNameUD_ShouldUpdateRecord(t *testing
 	err := db.Update("users", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar update
 	record, err := db.GetRecord("SELECT * FROM users WHERE ud = ?", userUD)
-	if err != nil {
-		t.Fatalf("failed to verify update: %v", err)
-	}
-	if record["name"] != "Alice Updated" {
-		t.Errorf("expected updated name, got '%v'", record["name"])
-	}
-	if record["email"] != "alice.updated@example.com" {
-		t.Errorf("expected updated email, got '%v'", record["email"])
-	}
+	require.NoError(t, err)
+	require.Equal(t, "Alice Updated", record["name"])
+	require.Equal(t, "alice.updated@example.com", record["email"])
 }
 
 // RED: Teste para Update com UUID - sem fornecer UD deve retornar erro
@@ -218,9 +183,7 @@ func TestDatabase_Update_WithUUID_WithoutUD_ShouldReturnError(t *testing.T) {
 	err := db.Update("users", data)
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for update without UD")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para Delete com UUID
@@ -242,18 +205,12 @@ func TestDatabase_Delete_WithUUID_ShouldDeleteRecord(t *testing.T) {
 	err := db.Delete("users", userUD)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que foi deletado
 	record, err := db.GetRecord("SELECT * FROM users WHERE ud = ?", userUD)
-	if err != nil {
-		t.Fatalf("failed to verify delete: %v", err)
-	}
-	if record != nil {
-		t.Error("expected record to be deleted")
-	}
+	require.NoError(t, err)
+	require.Nil(t, record)
 }
 
 // RED: Teste para Delete com UUID - não deve afetar outros registros
@@ -283,24 +240,16 @@ func TestDatabase_Delete_WithUUID_ShouldOnlyDeleteSpecifiedRecord(t *testing.T) 
 	err := db.Delete("users", userUD1)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que userUD1 foi deletado
 	record1, _ := db.GetRecord("SELECT * FROM users WHERE ud = ?", userUD1)
-	if record1 != nil {
-		t.Error("expected first record to be deleted")
-	}
+	require.Nil(t, record1)
 
 	// Verificar que userUD2 ainda existe
 	record2, err := db.GetRecord("SELECT * FROM users WHERE ud = ?", userUD2)
-	if err != nil {
-		t.Fatalf("failed to verify second record: %v", err)
-	}
-	if record2 == nil {
-		t.Error("expected second record to still exist")
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record2)
 }
 
 // RED: Teste para Delete com UUID inexistente (não deve dar erro)
@@ -315,9 +264,7 @@ func TestDatabase_Delete_WithUUID_WithNonExistentUD_ShouldNotError(t *testing.T)
 	err := db.Delete("users", nonExistentUD)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error for deleting non-existent record, got %v", err)
-	}
+	require.NoError(t, err)
 }
 
 // RED: Teste para múltiplos Inserts com UUID
@@ -337,19 +284,13 @@ func TestDatabase_Insert_WithUUID_MultipleInserts_ShouldAllSucceed(t *testing.T)
 			"age":   20 + i,
 		}
 		err := db.Insert("users", data)
-		if err != nil {
-			t.Errorf("insert %d failed: %v", i, err)
-		}
+		require.NoError(t, err)
 	}
 
 	// Assert
 	records, err := db.GetRecords("SELECT * FROM users")
-	if err != nil {
-		t.Fatalf("failed to get records: %v", err)
-	}
-	if len(records) != 5 {
-		t.Errorf("expected 5 records, got %d", len(records))
-	}
+	require.NoError(t, err)
+	require.Equal(t, 5, len(records))
 
 	// Verificar que todos os UUIDs foram inseridos corretamente
 	for i, expectedUD := range uuids {
@@ -360,9 +301,7 @@ func TestDatabase_Insert_WithUUID_MultipleInserts_ShouldAllSucceed(t *testing.T)
 				break
 			}
 		}
-		if !found {
-			t.Errorf("UUID %d (%s) not found in records", i, expectedUD)
-		}
+		require.True(t, found, "UUID %d (%s) not found in records", i, expectedUD)
 	}
 }
 
@@ -382,21 +321,13 @@ func TestDatabase_Insert_WithValidData_ShouldInsertRecord(t *testing.T) {
 	err := db.Insert("products", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar se foi inserido
 	record, err := db.GetRecord("SELECT * FROM products WHERE name = ?", "Product A")
-	if err != nil {
-		t.Fatalf("failed to verify insert: %v", err)
-	}
-	if record == nil {
-		t.Fatal("expected record to exist after insert")
-	}
-	if record["name"] != "Product A" {
-		t.Errorf("expected name 'Product A', got '%v'", record["name"])
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record)
+	require.Equal(t, "Product A", record["name"])
 }
 
 // RED: Teste para Insert e verificar ID retornado
@@ -412,18 +343,12 @@ func TestDatabase_Insert_ShouldReturnLastInsertId(t *testing.T) {
 
 	// Act
 	err := db.Insert("products", data)
-	if err != nil {
-		t.Fatalf("insert failed: %v", err)
-	}
+	require.NoError(t, err)
 	id := db.GetLastInsertId()
 
 	// Assert
-	if id == 0 {
-		t.Error("expected last insert id to be non-zero")
-	}
-	if id != 1 {
-		t.Errorf("expected id to be 1, got %d", id)
-	}
+	require.NotEqual(t, uint64(0), id)
+	require.Equal(t, uint64(1), id)
 }
 
 // RED: Teste para Insert com dados vazios
@@ -438,9 +363,7 @@ func TestDatabase_Insert_WithEmptyData_ShouldReturnError(t *testing.T) {
 	err := db.Insert("products", data)
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for empty data")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para Insert com campo NULL
@@ -459,18 +382,12 @@ func TestDatabase_Insert_WithNullField_ShouldSucceed(t *testing.T) {
 	err := db.Insert("products", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que o NULL foi inserido corretamente
 	record, err := db.GetRecord("SELECT * FROM products WHERE name = ?", "Product C")
-	if err != nil {
-		t.Fatalf("failed to verify insert: %v", err)
-	}
-	if record["description"] != nil {
-		t.Errorf("expected description to be nil, got '%v'", record["description"])
-	}
+	require.NoError(t, err)
+	require.Nil(t, record["description"])
 }
 
 // RED: Teste para Update com dados válidos
@@ -497,21 +414,13 @@ func TestDatabase_Update_WithValidData_ShouldUpdateRecord(t *testing.T) {
 	err := db.Update("products", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar se foi atualizado
 	record, err := db.GetRecord("SELECT * FROM products WHERE id = ?", id)
-	if err != nil {
-		t.Fatalf("failed to verify update: %v", err)
-	}
-	if record["name"] != "Product D Updated" {
-		t.Errorf("expected name 'Product D Updated', got '%v'", record["name"])
-	}
-	if record["price"] != "450" {
-		t.Errorf("expected price '450', got '%v'", record["price"])
-	}
+	require.NoError(t, err)
+	require.Equal(t, "Product D Updated", record["name"])
+	require.Equal(t, "450", record["price"])
 }
 
 // RED: Teste para Update sem ID
@@ -529,9 +438,7 @@ func TestDatabase_Update_WithoutId_ShouldReturnError(t *testing.T) {
 	err := db.Update("products", data)
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for update without id")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para Update com tabela+ID (productsID)
@@ -558,18 +465,12 @@ func TestDatabase_Update_WithTableNameId_ShouldWork(t *testing.T) {
 	err := db.Update("products", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar update
 	record, err := db.GetRecord("SELECT * FROM products WHERE id = ?", id)
-	if err != nil {
-		t.Fatalf("failed to verify update: %v", err)
-	}
-	if record["name"] != "Product F Updated" {
-		t.Errorf("expected updated name, got '%v'", record["name"])
-	}
+	require.NoError(t, err)
+	require.Equal(t, "Product F Updated", record["name"])
 }
 
 // RED: Teste para Delete com ID válido
@@ -589,18 +490,12 @@ func TestDatabase_Delete_WithValidId_ShouldDeleteRecord(t *testing.T) {
 	err := db.Delete("products", id)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que foi deletado
 	record, err := db.GetRecord("SELECT * FROM products WHERE id = ?", id)
-	if err != nil {
-		t.Fatalf("failed to verify delete: %v", err)
-	}
-	if record != nil {
-		t.Error("expected record to be deleted")
-	}
+	require.NoError(t, err)
+	require.Nil(t, record)
 }
 
 // RED: Teste para Delete sem afetar outros registros
@@ -626,24 +521,16 @@ func TestDatabase_Delete_ShouldOnlyDeleteSpecifiedRecord(t *testing.T) {
 	err := db.Delete("products", id1)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que id1 foi deletado
 	record1, _ := db.GetRecord("SELECT * FROM products WHERE id = ?", id1)
-	if record1 != nil {
-		t.Error("expected first record to be deleted")
-	}
+	require.Nil(t, record1)
 
 	// Verificar que id2 ainda existe
 	record2, err := db.GetRecord("SELECT * FROM products WHERE id = ?", id2)
-	if err != nil {
-		t.Fatalf("failed to verify second record: %v", err)
-	}
-	if record2 == nil {
-		t.Error("expected second record to still exist")
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record2)
 }
 
 // RED: Teste para Delete com ID inexistente (não deve dar erro)
@@ -656,9 +543,7 @@ func TestDatabase_Delete_WithNonExistentId_ShouldNotError(t *testing.T) {
 	err := db.Delete("products", 9999)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error for deleting non-existent record, got %v", err)
-	}
+	require.NoError(t, err)
 }
 
 // RED: Teste para múltiplos Inserts seguidos
@@ -674,27 +559,19 @@ func TestDatabase_Insert_MultipleInserts_ShouldAllSucceed(t *testing.T) {
 			"price": i * 100,
 		}
 		err := db.Insert("products", data)
-		if err != nil {
-			t.Errorf("insert %d failed: %v", i, err)
-		}
+		require.NoError(t, err)
 	}
 
 	// Assert
 	records, err := db.GetRecords("SELECT * FROM products")
-	if err != nil {
-		t.Fatalf("failed to get records: %v", err)
-	}
-	if len(records) != 5 {
-		t.Errorf("expected 5 records, got %d", len(records))
-	}
+	require.NoError(t, err)
+	require.Equal(t, 5, len(records))
 }
 
 // Helper para criar banco SQLite com coluna PK nomeada como tableName+ID
 func createTestDBWithTableNameID(t *testing.T) *database.Database {
 	db, err := sql.Open("sqlite3", ":memory:")
-	if err != nil {
-		t.Fatalf("failed to open test database: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Criar tabela onde a coluna PK se chama "ordersID"
 	_, err = db.Exec(`CREATE TABLE orders (
@@ -703,9 +580,7 @@ func createTestDBWithTableNameID(t *testing.T) *database.Database {
 		total INTEGER NOT NULL,
 		status TEXT
 	)`)
-	if err != nil {
-		t.Fatalf("failed to create test table: %v", err)
-	}
+	require.NoError(t, err)
 
 	dbInstance := database.NewDatabaseWithConnection(db)
 	dbInstance.SetEngine(database.ENGINE_SQLITE)
@@ -715,9 +590,7 @@ func createTestDBWithTableNameID(t *testing.T) *database.Database {
 // Helper para criar banco SQLite com coluna PK UUID nomeada como tableName+UD
 func createTestDBWithTableNameUD(t *testing.T) *database.Database {
 	db, err := sql.Open("sqlite3", ":memory:")
-	if err != nil {
-		t.Fatalf("failed to open test database: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Criar tabela onde a coluna PK se chama "customersUD"
 	_, err = db.Exec(`CREATE TABLE customers (
@@ -726,9 +599,7 @@ func createTestDBWithTableNameUD(t *testing.T) *database.Database {
 		email TEXT NOT NULL,
 		phone TEXT
 	)`)
-	if err != nil {
-		t.Fatalf("failed to create test table with uuid: %v", err)
-	}
+	require.NoError(t, err)
 
 	dbInstance := database.NewDatabaseWithConnection(db)
 	dbInstance.SetEngine(database.ENGINE_SQLITE)
@@ -751,21 +622,13 @@ func TestDatabase_Insert_WithTableNameIDColumn_ShouldInsertRecord(t *testing.T) 
 	err := db.Insert("orders", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar se foi inserido
 	record, err := db.GetRecord("SELECT * FROM orders WHERE customer = ?", "John Smith")
-	if err != nil {
-		t.Fatalf("failed to verify insert: %v", err)
-	}
-	if record == nil {
-		t.Fatal("expected record to exist after insert")
-	}
-	if record["customer"] != "John Smith" {
-		t.Errorf("expected customer 'John Smith', got '%v'", record["customer"])
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record)
+	require.Equal(t, "John Smith", record["customer"])
 }
 
 // RED: Teste para Update em tabela com PK nomeada como tableName+ID
@@ -794,21 +657,13 @@ func TestDatabase_Update_WithTableNameIDColumn_ShouldUpdateRecord(t *testing.T) 
 	err := db.Update("orders", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar se foi atualizado
 	record, err := db.GetRecord("SELECT * FROM orders WHERE ordersID = ?", id)
-	if err != nil {
-		t.Fatalf("failed to verify update: %v", err)
-	}
-	if record["status"] != "completed" {
-		t.Errorf("expected status 'completed', got '%v'", record["status"])
-	}
-	if record["total"] != "2500" {
-		t.Errorf("expected total '2500', got '%v'", record["total"])
-	}
+	require.NoError(t, err)
+	require.Equal(t, "completed", record["status"])
+	require.Equal(t, "2500", record["total"])
 }
 
 // RED: Teste para Delete em tabela com PK nomeada como tableName+ID
@@ -829,18 +684,12 @@ func TestDatabase_Delete_WithTableNameIDColumn_ShouldDeleteRecord(t *testing.T) 
 	err := db.Delete("orders", id)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que foi deletado
 	record, err := db.GetRecord("SELECT * FROM orders WHERE ordersID = ?", id)
-	if err != nil {
-		t.Fatalf("failed to verify delete: %v", err)
-	}
-	if record != nil {
-		t.Error("expected record to be deleted")
-	}
+	require.NoError(t, err)
+	require.Nil(t, record)
 }
 
 // RED: Teste para Insert em tabela com PK UUID nomeada como tableName+UD
@@ -861,21 +710,13 @@ func TestDatabase_Insert_WithTableNameUDColumn_ShouldInsertRecord(t *testing.T) 
 	err := db.Insert("customers", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar se foi inserido
 	record, err := db.GetRecord("SELECT * FROM customers WHERE customersUD = ?", customerUD)
-	if err != nil {
-		t.Fatalf("failed to verify insert: %v", err)
-	}
-	if record == nil {
-		t.Fatal("expected record to exist after insert")
-	}
-	if record["name"] != "Alice Cooper" {
-		t.Errorf("expected name 'Alice Cooper', got '%v'", record["name"])
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record)
+	require.Equal(t, "Alice Cooper", record["name"])
 }
 
 // RED: Teste para Update em tabela com PK UUID nomeada como tableName+UD
@@ -905,21 +746,13 @@ func TestDatabase_Update_WithTableNameUDColumn_ShouldUpdateRecord(t *testing.T) 
 	err := db.Update("customers", data)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar se foi atualizado
 	record, err := db.GetRecord("SELECT * FROM customers WHERE customersUD = ?", customerUD)
-	if err != nil {
-		t.Fatalf("failed to verify update: %v", err)
-	}
-	if record["name"] != "Charlie Brown Jr" {
-		t.Errorf("expected name 'Charlie Brown Jr', got '%v'", record["name"])
-	}
-	if record["email"] != "charlie.jr@example.com" {
-		t.Errorf("expected email 'charlie.jr@example.com', got '%v'", record["email"])
-	}
+	require.NoError(t, err)
+	require.Equal(t, "Charlie Brown Jr", record["name"])
+	require.Equal(t, "charlie.jr@example.com", record["email"])
 }
 
 // RED: Teste para Delete em tabela com PK UUID nomeada como tableName+UD
@@ -941,18 +774,12 @@ func TestDatabase_Delete_WithTableNameUDColumn_ShouldDeleteRecord(t *testing.T) 
 	err := db.Delete("customers", customerUD)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que foi deletado
 	record, err := db.GetRecord("SELECT * FROM customers WHERE customersUD = ?", customerUD)
-	if err != nil {
-		t.Fatalf("failed to verify delete: %v", err)
-	}
-	if record != nil {
-		t.Error("expected record to be deleted")
-	}
+	require.NoError(t, err)
+	require.Nil(t, record)
 }
 
 // RED: Teste para múltiplos Updates com tableName+ID
@@ -981,19 +808,13 @@ func TestDatabase_Update_WithTableNameIDColumn_MultipleUpdates_ShouldSucceed(t *
 			"status":   "completed",
 		}
 		err := db.Update("orders", data)
-		if err != nil {
-			t.Errorf("update %d failed: %v", i, err)
-		}
+		require.NoError(t, err)
 	}
 
 	// Assert - verificar que todos foram atualizados
 	records, err := db.GetRecords("SELECT * FROM orders WHERE status = ?", "completed")
-	if err != nil {
-		t.Fatalf("failed to get records: %v", err)
-	}
-	if len(records) != 3 {
-		t.Errorf("expected 3 completed records, got %d", len(records))
-	}
+	require.NoError(t, err)
+	require.Equal(t, 3, len(records))
 }
 
 // RED: Teste para verificar que Update com ID errado não atualiza nenhum registro
@@ -1021,21 +842,13 @@ func TestDatabase_Update_WithTableNameIDColumn_WithWrongID_ShouldNotUpdateAnythi
 	err := db.Update("orders", data)
 
 	// Assert - não deve dar erro (UPDATE sem WHERE match não é erro)
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que o registro original não foi alterado
 	record, err := db.GetRecord("SELECT * FROM orders WHERE customer = ?", "Test Customer")
-	if err != nil {
-		t.Fatalf("failed to get record: %v", err)
-	}
-	if record == nil {
-		t.Fatal("expected original record to still exist")
-	}
-	if record["status"] != "pending" {
-		t.Errorf("expected status 'pending', got '%v'", record["status"])
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record)
+	require.Equal(t, "pending", record["status"])
 }
 
 // RED: Teste para múltiplos Updates com tableName+UD
@@ -1065,21 +878,15 @@ func TestDatabase_Update_WithTableNameUDColumn_MultipleUpdates_ShouldSucceed(t *
 			"phone":       "555-999" + string(rune(48+i)),
 		}
 		err := db.Update("customers", data)
-		if err != nil {
-			t.Errorf("update %d failed: %v", i, err)
-		}
+		require.NoError(t, err)
 	}
 
 	// Assert - verificar que todos foram atualizados
 	for i, customerUD := range uuids {
 		record, err := db.GetRecord("SELECT * FROM customers WHERE customersUD = ?", customerUD)
-		if err != nil {
-			t.Fatalf("failed to get record %d: %v", i, err)
-		}
+		require.NoError(t, err)
 		expectedName := "Updated Customer " + string(rune(65+i))
-		if record["name"] != expectedName {
-			t.Errorf("expected name '%s', got '%v'", expectedName, record["name"])
-		}
+		require.Equal(t, expectedName, record["name"])
 	}
 }
 
@@ -1095,9 +902,7 @@ func TestDatabase_InsertThenUpdate_WithTableNameIDColumn_ShouldWork(t *testing.T
 		"total":    5000,
 		"status":   "pending",
 	})
-	if err != nil {
-		t.Fatalf("insert failed: %v", err)
-	}
+	require.NoError(t, err)
 	id := db.GetLastInsertId()
 
 	// Act - Update
@@ -1107,21 +912,13 @@ func TestDatabase_InsertThenUpdate_WithTableNameIDColumn_ShouldWork(t *testing.T
 		"total":    5500,
 		"status":   "shipped",
 	})
-	if err != nil {
-		t.Fatalf("update failed: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Assert
 	record, err := db.GetRecord("SELECT * FROM orders WHERE ordersID = ?", id)
-	if err != nil {
-		t.Fatalf("failed to get record: %v", err)
-	}
-	if record["status"] != "shipped" {
-		t.Errorf("expected status 'shipped', got '%v'", record["status"])
-	}
-	if record["total"] != "5500" {
-		t.Errorf("expected total '5500', got '%v'", record["total"])
-	}
+	require.NoError(t, err)
+	require.Equal(t, "shipped", record["status"])
+	require.Equal(t, "5500", record["total"])
 }
 
 // RED: Teste para verificar Insert e Update em sequência com tableName+UD
@@ -1139,9 +936,7 @@ func TestDatabase_InsertThenUpdate_WithTableNameUDColumn_ShouldWork(t *testing.T
 		"email":       "jane@example.com",
 		"phone":       "555-1111",
 	})
-	if err != nil {
-		t.Fatalf("insert failed: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Act - Update
 	err = db.Update("customers", map[string]interface{}{
@@ -1150,21 +945,13 @@ func TestDatabase_InsertThenUpdate_WithTableNameUDColumn_ShouldWork(t *testing.T
 		"email":       "jane.smith@example.com",
 		"phone":       "555-2222",
 	})
-	if err != nil {
-		t.Fatalf("update failed: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Assert
 	record, err := db.GetRecord("SELECT * FROM customers WHERE customersUD = ?", customerUD)
-	if err != nil {
-		t.Fatalf("failed to get record: %v", err)
-	}
-	if record["name"] != "Jane Smith-Johnson" {
-		t.Errorf("expected name 'Jane Smith-Johnson', got '%v'", record["name"])
-	}
-	if record["email"] != "jane.smith@example.com" {
-		t.Errorf("expected email 'jane.smith@example.com', got '%v'", record["email"])
-	}
+	require.NoError(t, err)
+	require.Equal(t, "Jane Smith-Johnson", record["name"])
+	require.Equal(t, "jane.smith@example.com", record["email"])
 }
 
 // RED: Teste para verificar que getPrimaryKeyColumn detecta corretamente tableName+ID
@@ -1185,18 +972,12 @@ func TestDatabase_GetPrimaryKeyColumn_WithTableNameIDColumn_ShouldReturnCorrectN
 	err := db.Delete("orders", id)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error (getPrimaryKeyColumn should work), got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que foi deletado
 	record, err := db.GetRecord("SELECT * FROM orders WHERE ordersID = ?", id)
-	if err != nil {
-		t.Fatalf("failed to verify delete: %v", err)
-	}
-	if record != nil {
-		t.Error("expected record to be deleted")
-	}
+	require.NoError(t, err)
+	require.Nil(t, record)
 }
 
 // RED: Teste para verificar que getPrimaryKeyColumn detecta corretamente tableName+UD
@@ -1219,16 +1000,10 @@ func TestDatabase_GetPrimaryKeyColumn_WithTableNameUDColumn_ShouldReturnCorrectN
 	err := db.Delete("customers", customerUD)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error (getPrimaryKeyColumn should work), got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que foi deletado
 	record, err := db.GetRecord("SELECT * FROM customers WHERE customersUD = ?", customerUD)
-	if err != nil {
-		t.Fatalf("failed to verify delete: %v", err)
-	}
-	if record != nil {
-		t.Error("expected record to be deleted")
-	}
+	require.NoError(t, err)
+	require.Nil(t, record)
 }

@@ -6,14 +6,13 @@ import (
 
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/pericles-luz/go-database"
+	"github.com/stretchr/testify/require"
 )
 
 // Helper para criar uma conexão de teste
 func createTestConnection(t *testing.T, name string) *database.Database {
 	db, err := sql.Open("sqlite3", ":memory:")
-	if err != nil {
-		t.Fatalf("failed to open test database: %v", err)
-	}
+	require.NoError(t, err)
 
 	dbInstance := database.NewDatabaseWithConnection(db)
 	dbInstance.SetEngine(database.ENGINE_SQLITE)
@@ -27,9 +26,7 @@ func TestPool_NewPool_ShouldCreateEmptyPool(t *testing.T) {
 	pool := database.NewPool()
 
 	// Assert
-	if pool == nil {
-		t.Fatal("expected pool to be non-nil")
-	}
+	require.NotNil(t, pool)
 }
 
 // RED: Teste para AddConnection com conexão válida
@@ -43,9 +40,7 @@ func TestPool_AddConnection_WithValidConnection_ShouldSucceed(t *testing.T) {
 	err := pool.AddConnection("test-db", conn)
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 }
 
 // RED: Teste para AddConnection com nome duplicado
@@ -63,9 +58,7 @@ func TestPool_AddConnection_WithDuplicateName_ShouldReturnError(t *testing.T) {
 	err := pool.AddConnection("test-db", conn2)
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for duplicate connection name")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para GetConnection com nome existente
@@ -80,12 +73,8 @@ func TestPool_GetConnection_WithExistingName_ShouldReturnConnection(t *testing.T
 	result := pool.GetConnection("test-db")
 
 	// Assert
-	if result == nil {
-		t.Fatal("expected connection to be non-nil")
-	}
-	if result.GetName() != "test-db" {
-		t.Errorf("expected name 'test-db', got '%s'", result.GetName())
-	}
+	require.NotNil(t, result)
+	require.Equal(t, "test-db", result.GetName())
 }
 
 // RED: Teste para GetConnection com nome inexistente
@@ -97,9 +86,7 @@ func TestPool_GetConnection_WithNonExistentName_ShouldReturnNil(t *testing.T) {
 	result := pool.GetConnection("non-existent")
 
 	// Assert
-	if result != nil {
-		t.Error("expected nil for non-existent connection")
-	}
+	require.Nil(t, result)
 }
 
 // RED: Teste para RemoveConnection com nome existente
@@ -113,15 +100,11 @@ func TestPool_RemoveConnection_WithExistingName_ShouldRemove(t *testing.T) {
 	err := pool.RemoveConnection("test-db")
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Verificar que foi removido
 	result := pool.GetConnection("test-db")
-	if result != nil {
-		t.Error("expected connection to be removed")
-	}
+	require.Nil(t, result)
 }
 
 // RED: Teste para RemoveConnection com nome inexistente
@@ -133,9 +116,7 @@ func TestPool_RemoveConnection_WithNonExistentName_ShouldReturnError(t *testing.
 	err := pool.RemoveConnection("non-existent")
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for removing non-existent connection")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para IsConnected com conexão existente e conectada
@@ -150,9 +131,7 @@ func TestPool_IsConnected_WithConnectedConnection_ShouldReturnTrue(t *testing.T)
 	result := pool.IsConnected("test-db")
 
 	// Assert
-	if !result {
-		t.Error("expected IsConnected to return true")
-	}
+	require.True(t, result)
 }
 
 // RED: Teste para IsConnected com conexão inexistente
@@ -164,9 +143,7 @@ func TestPool_IsConnected_WithNonExistentConnection_ShouldReturnFalse(t *testing
 	result := pool.IsConnected("non-existent")
 
 	// Assert
-	if result {
-		t.Error("expected IsConnected to return false for non-existent connection")
-	}
+	require.False(t, result)
 }
 
 // RED: Teste para múltiplas conexões no pool
@@ -186,29 +163,17 @@ func TestPool_MultipleConnections_ShouldManageIndependently(t *testing.T) {
 	pool.AddConnection("db3", conn3)
 
 	// Assert
-	if pool.GetConnection("db1") == nil {
-		t.Error("expected db1 to exist")
-	}
-	if pool.GetConnection("db2") == nil {
-		t.Error("expected db2 to exist")
-	}
-	if pool.GetConnection("db3") == nil {
-		t.Error("expected db3 to exist")
-	}
+	require.NotNil(t, pool.GetConnection("db1"))
+	require.NotNil(t, pool.GetConnection("db2"))
+	require.NotNil(t, pool.GetConnection("db3"))
 
 	// Remove uma conexão
 	pool.RemoveConnection("db2")
 
 	// Verificar que db2 foi removida mas outras permanecem
-	if pool.GetConnection("db1") == nil {
-		t.Error("expected db1 to still exist")
-	}
-	if pool.GetConnection("db2") != nil {
-		t.Error("expected db2 to be removed")
-	}
-	if pool.GetConnection("db3") == nil {
-		t.Error("expected db3 to still exist")
-	}
+	require.NotNil(t, pool.GetConnection("db1"))
+	require.Nil(t, pool.GetConnection("db2"))
+	require.NotNil(t, pool.GetConnection("db3"))
 }
 
 // RED: Teste para verificar que RemoveConnection fecha a conexão
@@ -222,16 +187,12 @@ func TestPool_RemoveConnection_ShouldCloseConnection(t *testing.T) {
 	err := pool.RemoveConnection("test-db")
 
 	// Assert
-	if err != nil {
-		t.Errorf("expected no error, got %v", err)
-	}
+	require.NoError(t, err)
 
 	// Tentar usar a conexão removida deve falhar
 	// (difícil de testar diretamente, mas pelo menos verificamos que foi removida)
 	result := pool.GetConnection("test-db")
-	if result != nil {
-		t.Error("expected connection to be removed from pool")
-	}
+	require.Nil(t, result)
 }
 
 // RED: Teste para AddConnection com nil
@@ -263,7 +224,5 @@ func TestPool_GetConnection_ShouldReturnSameInstance(t *testing.T) {
 	result2 := pool.GetConnection("test-db")
 
 	// Assert
-	if result1 != result2 {
-		t.Error("expected GetConnection to return the same instance")
-	}
+	require.Equal(t, result1, result2)
 }

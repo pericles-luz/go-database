@@ -6,14 +6,13 @@ import (
 
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/pericles-luz/go-database"
+	"github.com/stretchr/testify/require"
 )
 
 // Helper para criar um banco SQLite em memória com dados de teste
 func createTestDBWithData(t *testing.T) *database.Database {
 	db, err := sql.Open("sqlite3", ":memory:")
-	if err != nil {
-		t.Fatalf("failed to open test database: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Criar tabela de teste
 	_, err = db.Exec(`CREATE TABLE users (
@@ -22,23 +21,15 @@ func createTestDBWithData(t *testing.T) *database.Database {
 		email TEXT,
 		age INTEGER
 	)`)
-	if err != nil {
-		t.Fatalf("failed to create test table: %v", err)
-	}
+	require.NoError(t, err)
 
 	// Inserir dados de teste
 	_, err = db.Exec("INSERT INTO users (name, email, age) VALUES (?, ?, ?)", "John Doe", "john@example.com", 30)
-	if err != nil {
-		t.Fatalf("failed to insert test data: %v", err)
-	}
+	require.NoError(t, err)
 	_, err = db.Exec("INSERT INTO users (name, email, age) VALUES (?, ?, ?)", "Jane Smith", "jane@example.com", 25)
-	if err != nil {
-		t.Fatalf("failed to insert test data: %v", err)
-	}
+	require.NoError(t, err)
 	_, err = db.Exec("INSERT INTO users (name, email, age) VALUES (?, ?, ?)", "Bob Wilson", nil, 35)
-	if err != nil {
-		t.Fatalf("failed to insert test data: %v", err)
-	}
+	require.NoError(t, err)
 
 	dbInstance := database.NewDatabaseWithConnection(db)
 	dbInstance.SetEngine(database.ENGINE_SQLITE)
@@ -55,16 +46,10 @@ func TestDatabase_GetOne_WithValidQuery_ShouldReturnValue(t *testing.T) {
 	result, err := db.GetOne("SELECT name FROM users WHERE id = ?", 1)
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if result == nil {
-		t.Fatal("expected result to be non-nil")
-	}
+	require.NoError(t, err)
+	require.NotNil(t, result)
 	expected := "John Doe"
-	if string(result) != expected {
-		t.Errorf("expected '%s', got '%s'", expected, string(result))
-	}
+	require.Equal(t, expected, string(result))
 }
 
 // RED: Teste para GetOne sem resultado
@@ -77,12 +62,8 @@ func TestDatabase_GetOne_WithNoResults_ShouldReturnNil(t *testing.T) {
 	result, err := db.GetOne("SELECT name FROM users WHERE id = ?", 999)
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if result != nil {
-		t.Errorf("expected nil result, got %v", result)
-	}
+	require.NoError(t, err)
+	require.Nil(t, result)
 }
 
 // RED: Teste para GetOne com query inválida
@@ -95,9 +76,7 @@ func TestDatabase_GetOne_WithInvalidQuery_ShouldReturnError(t *testing.T) {
 	_, err := db.GetOne("INVALID SQL QUERY")
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for invalid query")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para GetRecord com resultado válido
@@ -110,18 +89,10 @@ func TestDatabase_GetRecord_WithValidQuery_ShouldReturnRecord(t *testing.T) {
 	record, err := db.GetRecord("SELECT * FROM users WHERE id = ?", 1)
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if record == nil {
-		t.Fatal("expected record to be non-nil")
-	}
-	if record["name"] != "John Doe" {
-		t.Errorf("expected name 'John Doe', got '%v'", record["name"])
-	}
-	if record["email"] != "john@example.com" {
-		t.Errorf("expected email 'john@example.com', got '%v'", record["email"])
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record)
+	require.Equal(t, "John Doe", record["name"])
+	require.Equal(t, "john@example.com", record["email"])
 }
 
 // RED: Teste para GetRecord com valor NULL
@@ -134,18 +105,10 @@ func TestDatabase_GetRecord_WithNullValue_ShouldReturnRecordWithNil(t *testing.T
 	record, err := db.GetRecord("SELECT * FROM users WHERE id = ?", 3)
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if record == nil {
-		t.Fatal("expected record to be non-nil")
-	}
-	if record["name"] != "Bob Wilson" {
-		t.Errorf("expected name 'Bob Wilson', got '%v'", record["name"])
-	}
-	if record["email"] != nil {
-		t.Errorf("expected email to be nil, got '%v'", record["email"])
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record)
+	require.Equal(t, "Bob Wilson", record["name"])
+	require.Nil(t, record["email"])
 }
 
 // RED: Teste para GetRecord sem resultado
@@ -158,12 +121,8 @@ func TestDatabase_GetRecord_WithNoResults_ShouldReturnNil(t *testing.T) {
 	record, err := db.GetRecord("SELECT * FROM users WHERE id = ?", 999)
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if record != nil {
-		t.Errorf("expected nil record, got %v", record)
-	}
+	require.NoError(t, err)
+	require.Nil(t, record)
 }
 
 // RED: Teste para GetRecord com query inválida
@@ -176,9 +135,7 @@ func TestDatabase_GetRecord_WithInvalidQuery_ShouldReturnError(t *testing.T) {
 	_, err := db.GetRecord("INVALID SQL QUERY")
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for invalid query")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para GetRecords com múltiplos resultados
@@ -191,21 +148,11 @@ func TestDatabase_GetRecords_WithValidQuery_ShouldReturnRecords(t *testing.T) {
 	records, err := db.GetRecords("SELECT * FROM users ORDER BY id")
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if records == nil {
-		t.Fatal("expected records to be non-nil")
-	}
-	if len(records) != 3 {
-		t.Errorf("expected 3 records, got %d", len(records))
-	}
-	if records[0]["name"] != "John Doe" {
-		t.Errorf("expected first record name 'John Doe', got '%v'", records[0]["name"])
-	}
-	if records[1]["name"] != "Jane Smith" {
-		t.Errorf("expected second record name 'Jane Smith', got '%v'", records[1]["name"])
-	}
+	require.NoError(t, err)
+	require.NotNil(t, records)
+	require.Equal(t, 3, len(records))
+	require.Equal(t, "John Doe", records[0]["name"])
+	require.Equal(t, "Jane Smith", records[1]["name"])
 }
 
 // RED: Teste para GetRecords com filtro
@@ -218,15 +165,9 @@ func TestDatabase_GetRecords_WithFilter_ShouldReturnFilteredRecords(t *testing.T
 	records, err := db.GetRecords("SELECT * FROM users WHERE age > ? ORDER BY age", 25)
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if len(records) != 2 {
-		t.Errorf("expected 2 records, got %d", len(records))
-	}
-	if records[0]["name"] != "John Doe" {
-		t.Errorf("expected first record name 'John Doe', got '%v'", records[0]["name"])
-	}
+	require.NoError(t, err)
+	require.Equal(t, 2, len(records))
+	require.Equal(t, "John Doe", records[0]["name"])
 }
 
 // RED: Teste para GetRecords sem resultados
@@ -239,15 +180,9 @@ func TestDatabase_GetRecords_WithNoResults_ShouldReturnEmptySlice(t *testing.T) 
 	records, err := db.GetRecords("SELECT * FROM users WHERE age > ?", 100)
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if records == nil {
-		t.Fatal("expected records to be non-nil")
-	}
-	if len(records) != 0 {
-		t.Errorf("expected 0 records, got %d", len(records))
-	}
+	require.NoError(t, err)
+	require.NotNil(t, records)
+	require.Equal(t, 0, len(records))
 }
 
 // RED: Teste para GetRecords com query inválida
@@ -260,9 +195,7 @@ func TestDatabase_GetRecords_WithInvalidQuery_ShouldReturnError(t *testing.T) {
 	_, err := db.GetRecords("INVALID SQL QUERY")
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for invalid query")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para verificar que GetOne adiciona LIMIT 1
@@ -275,16 +208,10 @@ func TestDatabase_GetOne_ShouldAddLimitOne(t *testing.T) {
 	result, err := db.GetOne("SELECT name FROM users")
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if result == nil {
-		t.Fatal("expected result to be non-nil")
-	}
+	require.NoError(t, err)
+	require.NotNil(t, result)
 	// Deve retornar apenas um resultado
-	if string(result) != "John Doe" {
-		t.Errorf("expected 'John Doe', got '%s'", string(result))
-	}
+	require.Equal(t, "John Doe", string(result))
 }
 
 // RED: Teste para verificar que GetRecord adiciona LIMIT 1
@@ -297,14 +224,8 @@ func TestDatabase_GetRecord_ShouldAddLimitOne(t *testing.T) {
 	record, err := db.GetRecord("SELECT * FROM users")
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if record == nil {
-		t.Fatal("expected record to be non-nil")
-	}
+	require.NoError(t, err)
+	require.NotNil(t, record)
 	// Deve retornar apenas um registro
-	if record["name"] != "John Doe" {
-		t.Errorf("expected 'John Doe', got '%v'", record["name"])
-	}
+	require.Equal(t, "John Doe", record["name"])
 }

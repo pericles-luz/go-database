@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/pericles-luz/go-database"
+	"github.com/stretchr/testify/require"
 )
 
 // RED: Teste para validar que Config pode ser criada com valores válidos
@@ -20,21 +21,11 @@ func TestConfig_New_WithValidValues_ShouldCreateConfig(t *testing.T) {
 	}
 
 	// Assert
-	if cfg.Host != "localhost" {
-		t.Errorf("expected Host to be 'localhost', got '%s'", cfg.Host)
-	}
-	if cfg.Port != 3306 {
-		t.Errorf("expected Port to be 3306, got %d", cfg.Port)
-	}
-	if cfg.User != "root" {
-		t.Errorf("expected User to be 'root', got '%s'", cfg.User)
-	}
-	if cfg.DBName != "testdb" {
-		t.Errorf("expected DBName to be 'testdb', got '%s'", cfg.DBName)
-	}
-	if cfg.Engine != "mysql" {
-		t.Errorf("expected Engine to be 'mysql', got '%s'", cfg.Engine)
-	}
+	require.Equal(t, "localhost", cfg.Host)
+	require.Equal(t, 3306, cfg.Port)
+	require.Equal(t, "root", cfg.User)
+	require.Equal(t, "testdb", cfg.DBName)
+	require.Equal(t, "mysql", cfg.Engine)
 }
 
 // RED: Teste para GetDSN com MySQL e configuração válida
@@ -53,13 +44,8 @@ func TestConfig_GetDSN_MySQL_WithValidConfig_ShouldReturnValidDSN(t *testing.T) 
 	dsn, err := cfg.GetDSN()
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	expected := "root:password@tcp(localhost:3306)/testdb?parseTime=true"
-	if dsn != expected {
-		t.Errorf("expected DSN '%s', got '%s'", expected, dsn)
-	}
+	require.NoError(t, err)
+	require.Equal(t, "root:password@tcp(localhost:3306)/testdb?parseTime=true", dsn)
 }
 
 // RED: Teste para GetDSN com MySQL sem senha
@@ -78,13 +64,8 @@ func TestConfig_GetDSN_MySQL_WithoutPassword_ShouldReturnValidDSN(t *testing.T) 
 	dsn, err := cfg.GetDSN()
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	expected := "root@tcp(localhost:3306)/testdb?parseTime=true"
-	if dsn != expected {
-		t.Errorf("expected DSN '%s', got '%s'", expected, dsn)
-	}
+	require.NoError(t, err)
+	require.Equal(t, "root@tcp(localhost:3306)/testdb?parseTime=true", dsn)
 }
 
 // RED: Teste para GetDSN com configuração inválida (sem host)
@@ -103,9 +84,7 @@ func TestConfig_GetDSN_WithoutHost_ShouldReturnError(t *testing.T) {
 	_, err := cfg.GetDSN()
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for missing host, got nil")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para GetDSN com configuração inválida (sem user)
@@ -124,9 +103,7 @@ func TestConfig_GetDSN_WithoutUser_ShouldReturnError(t *testing.T) {
 	_, err := cfg.GetDSN()
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for missing user, got nil")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para GetDSN com configuração inválida (sem dbname)
@@ -145,9 +122,7 @@ func TestConfig_GetDSN_WithoutDBName_ShouldReturnError(t *testing.T) {
 	_, err := cfg.GetDSN()
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for missing dbname, got nil")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para GetDSN com engine inválida
@@ -166,9 +141,7 @@ func TestConfig_GetDSN_WithInvalidEngine_ShouldReturnError(t *testing.T) {
 	_, err := cfg.GetDSN()
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for invalid engine, got nil")
-	}
+	require.Error(t, err)
 }
 
 // RED: Teste para GetDSN com PostgreSQL e configuração válida
@@ -187,13 +160,8 @@ func TestConfig_GetDSN_PostgreSQL_WithValidConfig_ShouldReturnValidDSN(t *testin
 	dsn, err := cfg.GetDSN()
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	expected := "host=localhost port=5432 user=postgres password=password dbname=testdb sslmode=disable"
-	if dsn != expected {
-		t.Errorf("expected DSN '%s', got '%s'", expected, dsn)
-	}
+	require.NoError(t, err)
+	require.Equal(t, "host=localhost port=5432 user=postgres password=password dbname=testdb sslmode=disable", dsn)
 }
 
 // RED: Teste para GetDSN com PostgreSQL sem senha
@@ -212,13 +180,8 @@ func TestConfig_GetDSN_PostgreSQL_WithoutPassword_ShouldReturnValidDSN(t *testin
 	dsn, err := cfg.GetDSN()
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	expected := "host=localhost port=5432 user=postgres dbname=testdb sslmode=disable"
-	if dsn != expected {
-		t.Errorf("expected DSN '%s', got '%s'", expected, dsn)
-	}
+	require.NoError(t, err)
+	require.Equal(t, "host=localhost port=5432 user=postgres dbname=testdb sslmode=disable", dsn)
 }
 
 // RED: Teste para GetDSN com SQLite e configuração válida
@@ -233,13 +196,8 @@ func TestConfig_GetDSN_SQLite_WithValidConfig_ShouldReturnValidDSN(t *testing.T)
 	dsn, err := cfg.GetDSN()
 
 	// Assert
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	expected := "/tmp/test.db"
-	if dsn != expected {
-		t.Errorf("expected DSN '%s', got '%s'", expected, dsn)
-	}
+	require.NoError(t, err)
+	require.Equal(t, "/tmp/test.db", dsn)
 }
 
 // RED: Teste para GetDSN com SQLite sem DBName
@@ -254,7 +212,5 @@ func TestConfig_GetDSN_SQLite_WithoutDBName_ShouldReturnError(t *testing.T) {
 	_, err := cfg.GetDSN()
 
 	// Assert
-	if err == nil {
-		t.Error("expected error for missing dbname in sqlite, got nil")
-	}
+	require.Error(t, err)
 }
